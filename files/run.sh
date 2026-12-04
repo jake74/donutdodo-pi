@@ -15,7 +15,8 @@ exec > "$LOG" 2>&1
 echo "platform: $PLATFORM"
 
 cleanup() {
-    [[ -n "$EDID_SET" ]] && echo reset > "$OVR" 2>/dev/null
+    # The kernel only accepts exactly "reset" (no trailing newline).
+    [[ -n "$EDID_SET" ]] && printf reset > "$OVR" 2>/dev/null
     umount "$MNT" 2>/dev/null
     [[ $PLATFORM == replayos ]] && systemctl start replay.service
 }
