@@ -83,7 +83,7 @@ for n in z.namelist():
             shutil.copyfileobj(s, d)
 EOF
 cp "$W/runtime-armhf.img" "$DEST/"
-cp "$HERE"/files/{run.sh,crt_edid.py,override.cfg,controllers.txt,exit_watch.py} "$DEST/"
+cp "$HERE"/files/{run.sh,crt_edid.py,controllers.txt,exit_watch.py,stick_to_dpad.gd,debug_input.gd} "$DEST/"
 cp "$HERE/README.md" "$DEST/README.md"
 if [[ $PLATFORM == replayos ]]; then
     cat > "$LAUNCHER" <<EOF

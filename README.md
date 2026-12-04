@@ -33,7 +33,8 @@ under Ports.
   - On RGB-Pi JAMMA, Select is the **Coin** button.
   - On RGB-Pi, holding **Coin + Start for 2 s** also force-quits from anywhere.
 - **Options / control remapping:** hold Select + Y on the start screen. On
-  JAMMA, that's Coin + Button 2.
+  JAMMA, that's Coin + Button 2. In the remap screen, push the stick for the
+  four directions and press buttons for the rest, then choose BACK to save.
 - The frontend comes back automatically when the game exits.
 
 ## How it works
@@ -44,7 +45,8 @@ under Ports.
 | USB drives are FAT32, which can't store library symlinks | The runtime is packed into `runtime-armhf.img` (ext4), loop-mounted read-only at `/run/donutdodo-rt` while the game runs |
 | ReplayOS holds the display (KMS/DRM master) | The launcher hands off to a transient systemd unit (`systemd-run`) that stops `replay.service`, runs the game, then restarts it. RGB-Pi releases the display itself before running a port |
 | ReplayOS: game picked the EDID's preferred 1024x768 mode, and the picture rolled on the CRT | `crt_edid.py` reads the mode ReplayOS is driving (e.g. 2560x240p super-resolution) from DRM debugfs and writes a temporary `edid_override` making it the preferred mode. It is reset on exit. RGB-Pi's VGA666 connector already offers 320x240, the game's native size |
-| Game is 320x240 with aspect "keep", which would be a thin strip on 2560x240 | `override.cfg` sets `window/stretch/aspect="ignore"` so it fills the super-resolution mode, which shows as correct 4:3 on the CRT |
+| Game is 320x240 with aspect "keep", which would be a thin strip on 2560x240 | `run.sh` writes an `override.cfg` (Godot reads it next to the pack) setting `window/stretch/aspect="ignore"`, so it fills the super-resolution mode, which shows as correct 4:3 on the CRT |
+| The game's controller remap screen only accepts joypad *buttons*, and its directions default to d-pad buttons 12-15, so a stick (or a pad whose d-pad reports as axes) could never be assigned | `stick_to_dpad.gd`, an autoload added through `override.cfg`, emits d-pad button 12-15 presses when the stick passes halfway. This Godot build ignores SDL's half-axis-to-button mappings, so it can't be done in `controllers.txt` |
 | ReplayOS shows "Forbidden" for scripts in `_extra` | The frontend only runs scripts whose path contains `replay_control_installer`, hence the launcher's name. A future ReplayOS update may change this |
 | RGB-Pi's default ALSA device uses a 64-bit equaliser plugin | `AUDIODEV=sysdefault:Headphones` sends sound straight to the analogue (JAMMA) output |
 | RGB-Pi JAMMA joystick is unknown to the game, so there's no Select | `controllers.txt` is loaded as `SDL_GAMECONTROLLERCONFIG`: Coin (raw 9) = Select, Start (raw 8) = Start, buttons 1/2/3 = A/Y/B. Add lines for other pads |
@@ -59,12 +61,19 @@ under Ports.
   runtime-armhf.img             32-bit SDL2/Mesa runtime
   run.sh                        set up video/audio/input, run, restore
   crt_edid.py                   ReplayOS: current mode -> temporary EDID override
-  override.cfg                  Godot stretch override
+  override.cfg                  Godot overrides, rewritten by run.sh each launch
+  stick_to_dpad.gd              autoload: stick -> d-pad buttons (for remapping)
   controllers.txt               extra SDL controller mappings
   exit_watch.py                 RGB-Pi hold-to-quit hotkey + button logger
+  debug_input.gd                optional autoload logging joypad input
   saves/                        settings, hi-scores, control mappings
-  last_run.log                  output of the last launch
+  last_run.log, prev_run.log    output of the last two launches
 ```
+
+To debug controller input, create an empty `DEBUG_INPUT` file in the game
+folder. The next launch logs every joypad event and polled button state to
+`last_run.log`. Godot buffers its output, so it appears when the game exits.
+Delete the file to switch it off.
 
 The ReplayOS video-mode trick assumes output on `HDMI-A-1` (edit `CONN` in
 `run.sh` otherwise). On a normal HDMI TV it is harmless: the game opens in

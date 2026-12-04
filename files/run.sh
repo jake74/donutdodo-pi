@@ -10,6 +10,7 @@ if [[ -d /opt/replay ]]; then PLATFORM=replayos
 elif [[ -d /opt/rgbpi ]]; then PLATFORM=rgbpi
 else PLATFORM=other; fi
 
+[[ -f $LOG ]] && mv -f "$LOG" "$D/prev_run.log"
 exec > "$LOG" 2>&1
 echo "platform: $PLATFORM"
 
@@ -61,6 +62,15 @@ export GODOT_SILENCE_ROOT_WARNING=1
 # RGB-Pi's default ALSA device uses a 64-bit equaliser plugin the 32-bit
 # game can't load; go straight to the analogue (JAMMA) output instead.
 [[ $PLATFORM == rgbpi ]] && export AUDIODEV=sysdefault:Headphones
+
+# Godot reads override.cfg next to the pack: stretch to fill super-resolution
+# modes, and autoloads that need absolute paths (so it's written per install).
+{
+    printf '[display]\n\nwindow/stretch/aspect="ignore"\n\n[autoload]\n\n'
+    printf 'StickToDpad="*%s/stick_to_dpad.gd"\n' "$D"
+    # touch DEBUG_INPUT to log joypad events/state (output appears on exit)
+    [[ -f $D/DEBUG_INPUT ]] && printf 'DebugInput="*%s/debug_input.gd"\n' "$D"
+} > "$D/override.cfg"
 
 # Loader lives in /usr/lib on Debian 13 (ReplayOS), /lib on Debian 11 (RGB-Pi).
 for LD in "$L/ld-linux-armhf.so.3" "$MNT/lib/arm-linux-gnueabihf/ld-linux-armhf.so.3"; do
