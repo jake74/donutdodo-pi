@@ -16,11 +16,12 @@ RetroPie edition (`DonutDodo_1_39.zip`) yourself.
 ## Install
 
 Copy this repo and the zip to any temporary folder on the Pi, such as `/tmp`,
-then run the installer. For example, from another machine:
+then run the installer. For example, from another machine (`<user>` is `root`
+on ReplayOS, `pi` on RGB-Pi):
 
 ```sh
-scp -r donutdodo-pi DonutDodo_1_39.zip pi@<pi-address>:/tmp/
-ssh pi@<pi-address>
+scp -r donutdodo-pi DonutDodo_1_39.zip <user>@<pi-address>:/tmp/
+ssh <user>@<pi-address>
 cd /tmp/donutdodo-pi
 ./install.sh ../DonutDodo_1_39.zip   # detects the OS and installs to its USB drive
 ```
