@@ -1,32 +1,46 @@
 #!/bin/bash
-# Donut Dodo launcher for ReplayOS (runs as a transient systemd unit).
-# Everything lives on the USB drive so ReplayOS updates leave it intact.
+# Donut Dodo launcher: runs the 32-bit Godot game with a bundled armhf runtime.
+# Supports ReplayOS (Pi 5) and RGB-Pi OS (Pi 4). Must run as root.
+# Everything lives on the USB drive so OS updates leave it intact.
 D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MNT=/run/donutdodo-rt
 LOG=$D/last_run.log
-CONN=HDMI-A-1
-OVR=$(ls -d /sys/kernel/debug/dri/*/$CONN 2>/dev/null | head -1)/edid_override
+
+if [[ -d /opt/replay ]]; then PLATFORM=replayos
+elif [[ -d /opt/rgbpi ]]; then PLATFORM=rgbpi
+else PLATFORM=other; fi
+
+exec > "$LOG" 2>&1
+echo "platform: $PLATFORM"
 
 cleanup() {
     [[ -n "$EDID_SET" ]] && echo reset > "$OVR" 2>/dev/null
     umount "$MNT" 2>/dev/null
-    systemctl start replay.service
+    [[ $PLATFORM == replayos ]] && systemctl start replay.service
 }
 trap cleanup EXIT
-exec > "$LOG" 2>&1
 
-# Capture the video mode ReplayOS is driving (15kHz for SCART) before stopping it,
-# and make it the connector's preferred mode so the game opens in it.
-mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
-STATE=$(mktemp); cat "$(dirname "$(dirname "$OVR")")/state" > "$STATE"
-EDID=$(mktemp)
-if python3 -I "$D/crt_edid.py" /sys/class/drm/card*-$CONN/edid "$STATE" "$EDID"; then
-    GEN=1
+mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+
+if [[ $PLATFORM == replayos ]]; then
+    # ReplayOS holds the display, so stop it (this script runs in its own
+    # systemd unit). First capture the mode it is driving (15kHz for SCART)
+    # and make it the connector's preferred mode so the game opens in it.
+    CONN=HDMI-A-1
+    OVR=$(ls -d /sys/kernel/debug/dri/*/$CONN 2>/dev/null | head -1)/edid_override
+    STATE=$(mktemp); cat "$(dirname "$(dirname "$OVR")")/state" > "$STATE"
+    EDID=$(mktemp)
+    python3 -I "$D/crt_edid.py" /sys/class/drm/card*-$CONN/edid "$STATE" "$EDID" && GEN=1
+    systemctl stop replay.service
+    if [[ -n "$GEN" ]] && cat "$EDID" > "$OVR"; then EDID_SET=1; fi
+    rm -f "$STATE" "$EDID"
+else
+    # RGB-Pi releases the display itself before running a port.
+    for c in /sys/class/drm/card*-*; do
+        [[ $(cat "$c/status") == connected ]] && echo "$(basename "$c") modes: $(tr '\n' ' ' < "$c/modes")"
+    done
+    grep -A3 "enable=1" /sys/kernel/debug/dri/*/state 2>/dev/null | grep -E "crtc|mode:"
 fi
-
-systemctl stop replay.service
-if [[ -n "$GEN" ]] && cat "$EDID" > "$OVR"; then EDID_SET=1; fi
-rm -f "$STATE" "$EDID"
 
 mkdir -p "$MNT"
 mountpoint -q "$MNT" || mount -o loop,ro "$D/runtime-armhf.img" "$MNT" || exit 1
@@ -42,7 +56,25 @@ export ALSA_CONFIG_PATH=$MNT/usr/share/alsa/alsa.conf
 export SDL_VIDEODRIVER=kmsdrm
 export SDL_AUDIODRIVER=alsa
 export GODOT_SILENCE_ROOT_WARNING=1
+# Extra SDL controller mappings (one per line), e.g. RGB-Pi JAMMA: coin = Select.
+[[ -f $D/controllers.txt ]] && export SDL_GAMECONTROLLERCONFIG="$(grep -v '^#' "$D/controllers.txt")"
+# RGB-Pi's default ALSA device uses a 64-bit equaliser plugin the 32-bit
+# game can't load; go straight to the analogue (JAMMA) output instead.
+[[ $PLATFORM == rgbpi ]] && export AUDIODEV=sysdefault:Headphones
+
+# Loader lives in /usr/lib on Debian 13 (ReplayOS), /lib on Debian 11 (RGB-Pi).
+for LD in "$L/ld-linux-armhf.so.3" "$MNT/lib/arm-linux-gnueabihf/ld-linux-armhf.so.3"; do
+    [[ -e $LD ]] && break
+done
 
 cd "$D"
-"$L/ld-linux-armhf.so.3" --library-path "$L:$L/pulseaudio:$MNT/lib/arm-linux-gnueabihf" \
-    "$D/DonutDodo.pi" --main-pack "$D/DonutDodo.pck"
+"$LD" --library-path "$L:$L/pulseaudio:$MNT/lib/arm-linux-gnueabihf" \
+    "$D/DonutDodo.pi" --main-pack "$D/DonutDodo.pck" &
+GAME=$!
+# Hold-to-quit hotkey read straight from the joystick (RGB-Pi JAMMA has no
+# Select button the game recognises reliably). EXIT_BUTTONS = raw indices.
+if [[ $PLATFORM == rgbpi ]]; then
+    EXIT_BUTTONS=${EXIT_BUTTONS:-8,9} python3 -I "$D/exit_watch.py" "$GAME" &
+fi
+wait "$GAME"
+echo "exit code: $?"

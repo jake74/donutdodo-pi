@@ -1,0 +1,1 @@
+180000005247422d5069204a6f797300,RGB-Pi Joystick (JAMMA),a:b0,y:b1,b:b2,x:b10,start:b8,back:b9,leftx:a0,lefty:a1,platform:Linux,
