@@ -1,6 +1,6 @@
 # Donut Dodo on ReplayOS and RGB-Pi OS (Raspberry Pi, 15 kHz CRT)
 
-Runs the RetroPie build of [Donut Dodo](https://pixelgames.itch.io/donut-dodo)
+Runs the RetroPie build of [Donut Dodo](https://zapposh.itch.io/donut-dodo-retropie-edition)
 (a 32-bit ARM Godot 3.5 game) on two retro frontends that have no RetroPie-Setup:
 
 | | ReplayOS | RGB-Pi OS 4 |
