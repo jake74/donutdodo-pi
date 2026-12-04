@@ -15,11 +15,19 @@ RetroPie edition (`DonutDodo_1_39.zip`) yourself.
 
 ## Install
 
-Copy this repo and the zip to the Pi, then:
+Copy this repo and the zip to any temporary folder on the Pi, such as `/tmp`,
+then run the installer. For example, from another machine:
 
 ```sh
-./install.sh DonutDodo_1_39.zip      # detects the OS and installs to its USB drive
+scp -r donutdodo-pi DonutDodo_1_39.zip pi@<pi-address>:/tmp/
+ssh pi@<pi-address>
+cd /tmp/donutdodo-pi
+./install.sh ../DonutDodo_1_39.zip   # detects the OS and installs to its USB drive
 ```
+
+The installer always installs the game to the USB drive, wherever you run it
+from, so you can delete the copied repo and zip afterwards. It builds the
+runtime in `/tmp`, which needs about 400 MB free.
 
 Run it as root on ReplayOS. On RGB-Pi, user `pi` is enough. Everything goes on
 the USB drive, so OS updates (which can rewrite the SD card) leave it alone. The
